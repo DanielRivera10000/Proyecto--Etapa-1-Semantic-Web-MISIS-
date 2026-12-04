@@ -73,8 +73,6 @@ Para la Etapa 2, se incorporó Tagtraum CD2 como una segunda fuente de enriqueci
 
 # Proyecto – Etapa 3 de Web Semántica (MISIS)
 
-## NOTA: SI SOLO DESEA CORRER LA APP, DIRIGIRSE AL ULTIMO PASO DE ESTE PROCESO.
-
 ## 1. Requisitos
 
 - Python 3 y Docker Desktop.
@@ -98,7 +96,18 @@ python -m pip install rdflib neo4j networkx scipy "neo4j-graphrag[openai]" pytho
 ```
 Es necesario tener Git LFS para descargar los archivos de mayor tamaño.
 
-## 3. Iniciar Neo4j
+## 3. Configurar las variables de entorno e iniciar Neo4j
+
+Crear un archivo `.env` en la carpeta principal del proyecto con la contraseña local de Neo4j y las credenciales correspondientes de Azure OpenAI.
+
+```env
+NEO4J_PASSWORD=14738912
+API_KEY=
+AZURE_ENDPOINT=
+API_VERSION=
+DEPLOYMENT_NAME=
+DEPLOYMENT_NAME_EMBEDDINGS=
+```
 
 Abrir Docker Desktop y ejecutar:
 
@@ -124,17 +133,7 @@ El primer programa genera el archivo `Resultados/interpretaciones_final.csv`. El
 
 Para verificar la carga, se pueden ejecutar las consultas Cypher disponibles en `Consultas/consultas.cypher` desde Neo4j (opcional).
 
-## 5. Configurar y ejecutar el componente RAG
-
-Crear un archivo `.env` en la carpeta principal del proyecto con las credenciales correspondientes de Azure OpenAI.
-
-```env
-API_KEY=
-AZURE_ENDPOINT=
-API_VERSION=
-DEPLOYMENT_NAME=
-DEPLOYMENT_NAME_EMBEDDINGS=
-```
+## 5. Ejecutar el componente RAG
 
 Ejecutar:
 
