@@ -20,5 +20,19 @@ services:
       - fuseki-datos:/fuseki
     restart: unless-stopped
 
+  neo4j:
+    image: neo4j:5.26
+    container_name: music-neo4j
+    ports:
+      - "127.0.0.1:7474:7474"
+      - "127.0.0.1:7687:7687"
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD}
+      NEO4J_PLUGINS: '["graph-data-science"]'
+    volumes:
+      - neo4j-datos:/data
+    restart: unless-stopped
+
 volumes:
   fuseki-datos:
+  neo4j-datos:

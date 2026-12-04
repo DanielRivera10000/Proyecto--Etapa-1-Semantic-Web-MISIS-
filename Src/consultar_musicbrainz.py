@@ -6,7 +6,6 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
-import urllib.parse
 
 
 # ------------- RUTAS -------------
@@ -14,7 +13,6 @@ ruta = Path("Data/grupo_1.csv")
 ruta_artistas_final = Path("Resultados/artistas_final.csv")
 ruta_errores = Path("Resultados/errores_producidos.csv")
 url_api = "https://musicbrainz.org/ws/2"
-ruta_recordings = Path("Resultados/recordings_musicbrainz.csv")
 
 
 # ------------------------- OBTENER ARTISTAS -------------------------
@@ -52,10 +50,6 @@ def obtener_artistas(limite, artistas_guardados):
 # ------------------------- CONSULTAR MUSICBRAINZ -------------------------
 def consultar_artista(id_artista, intentos=4):
     url = f"{url_api}/artist/{id_artista}?fmt=json&inc=genres%2Btags"
-    return consultar_musicbrainz(url, intentos)
-
-
-def consultar_musicbrainz(url, intentos=4):
     encabezados = {"User-Agent": "ProyectoWebSemantica"}
     peticion = urllib.request.Request(url, headers=encabezados)
 
@@ -139,98 +133,11 @@ def obtener_artistas_guardados():
     return artistas_guardados
 
 
-
-# ------------------------- CONSULTAR RECORDING -------------------------
-def consultar_recording(titulo, artist_mbid, duracion):
-    titulo_seguro = titulo.replace("\\", "\\\\").replace('"', '\\"')
-    consulta = f'recording:"{titulo_seguro}" AND arid:{artist_mbid}'
-    parametros = urllib.parse.urlencode({"query": consulta, "fmt": "json", "limit": 5})
-    datos = consultar_musicbrainz(f"{url_api}/recording?{parametros}")
-
-    duracion_ms = float(duracion) * 1000
-
-    candidatos = [
-        r for r in datos.get("recordings", [])
-        if r.get("title", "").strip().casefold() == titulo.strip().casefold()
-        and r.get("length") is not None
-        and abs(r["length"] - duracion_ms) <= 10000
-    ]
-
-    return min(candidatos, key=lambda r: abs(r["length"] - duracion_ms), default=None)
-
-
-# ------------------------- ENRIQUECER CANCIONES -------------------------
-def procesar_recordings(limite):
-    Path("Resultados").mkdir(parents=True, exist_ok=True)
-    guardados = set()
-
-    columnas = [
-        "track_id", "title", "artist_name", "artist_mbid",
-        "recording_mbid", "score_musicbrainz", "diferencia_duracion_ms", "estado"
-    ]
-
-    archivo_nuevo = not ruta_recordings.exists() or ruta_recordings.stat().st_size == 0
-
-    if not archivo_nuevo:
-        with ruta_recordings.open(encoding="utf-8-sig", newline="") as archivo:
-            guardados = {fila["track_id"] for fila in csv.DictReader(archivo)}
-
-    cantidad = 0
-
-    with ruta.open(encoding="utf-8-sig", newline="") as origen, \
-         ruta_recordings.open("a", encoding="utf-8-sig", newline="") as destino:
-
-        lector = csv.DictReader(origen)
-        escritor = csv.DictWriter(destino, fieldnames=columnas)
-
-        if archivo_nuevo:
-            escritor.writeheader()
-
-        for fila in lector:
-            if cantidad >= limite:
-                break
-
-            if not all(fila[c].strip() for c in ("track_id", "title", "artist_mbid")):
-                continue
-
-            if fila["track_id"] in guardados:
-                continue
-
-            cantidad += 1
-
-            try:
-                recording = consultar_recording(fila["title"], fila["artist_mbid"], fila["duration"])
-                resultado = {c: fila[c] for c in columnas[:4]}
-
-                resultado["recording_mbid"] = recording["id"] if recording else ""
-                resultado["score_musicbrainz"] = recording.get("score", "") if recording else ""
-                resultado["diferencia_duracion_ms"] = int(abs(recording["length"] - float(fila["duration"]) * 1000)) if recording else ""
-                resultado["estado"] = "encontrado" if recording else "sin coincidencia"
-
-                escritor.writerow(resultado)
-                destino.flush()
-                guardados.add(fila["track_id"])
-                if recording:
-                    print(fila["title"] + ": consulta exitosa")
-                else:
-                    print(fila["title"] + ": sin coincidencia")
-
-            except Exception as error:
-                print(fila["title"] + ": consulta fallida")
-
-
-
 # ------------- EJECUCIÓN DEL PROGRAMA -------------
 if __name__ == "__main__":
     argumentos = argparse.ArgumentParser()
     argumentos.add_argument("--limite", type=int, default=5)
-    argumentos.add_argument("--modo", choices=["artistas", "recordings"], default="artistas")
     opciones = argumentos.parse_args()
-
-    if opciones.modo == "recordings":
-        procesar_recordings(opciones.limite)
-        raise SystemExit
-
     errores = []
     cantidad_exitosos = 0
     columnas = [
